@@ -1,6 +1,6 @@
 # mrepo-base-avro-registry
 
-The mrepo avro-registry protocol: the schema registry's catalogue, an install's core types, each a contract.
+The mrepo avro-registry protocol: the schema registry's type data, an install's core types, each a contract.
 
 The schema registry holds every core type of the install in its `main`,
 its visible state, a file a type at its URI. The protocol builds that

@@ -100,6 +100,9 @@ test('strict: one type file that is no contract and nothing is loaded; a type ch
     pkg(work, 'haiccing/new', { '/types/fresh.avsc': { type: 'record', name: 'haiccing.new.fresh', doc: 'Fresh.', fields: [] } })
     await t.exception(load(e), /not loaded: 1 type changed under a URI the registry holds \(a schema never changes; strict: nothing loaded\)\nhaiccing\/base\/answer: held with fingerprint [0-9a-f]{16}, in the store [0-9a-f]{16}$/, 'another schema under a URI it holds: refused, both fingerprints said')
     t.alike([...e.main], [...before], 'nothing loaded: what it held as it was, the new package\'s type not added')
+    // what a read depends on is part of a schema's identity: a default changed is another schema
+    pkg(work, 'haiccing/base', { '/types/answer.avsc': { ...ANSWER, fields: [{ ...ANSWER.fields[0], default: 'none' }] } })
+    await t.exception(load(e), /not loaded: 1 type changed under a URI the registry holds/, 'a default changed: another fingerprint, refused')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
