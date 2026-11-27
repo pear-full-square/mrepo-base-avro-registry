@@ -42,9 +42,9 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
   registry, deployed into that folder, loads over it.
 - **The catalogue is still the folder**, the skeleton's files written
   over: a first cut, not as agreed (`base-docs-vision`, "Solutions":
-  the registry starts from the skeleton, loads every type into its
-  mrepo, the types folder removed; every runtime asks it, a type cached
-  for good).
+  the registry starts from the skeleton, replaces it, loads every type
+  into its `main`, its visible state; an mrepo asks it for a type it
+  does not hold and keeps it in its own `avro` layer).
 - **Core types only**: variants are not here (the human, 2026-11-27:
   "Variants don't live here, and global visibility of variants is not
   in scope here").
