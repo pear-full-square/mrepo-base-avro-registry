@@ -19,9 +19,9 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
 ## Returns
 
 `<URI>: <what it is>` (its schema's `doc`); `Its fingerprint: <16 hex
-digits>.` (CRC-64-AVRO of its canonical form); an empty line, then its
-schema as it is stored. Attached: where it is in its `main`
-(`/main/<URI>.avsc`).
+digits>.` (CRC-64-AVRO of its contract form). Attached: its schema, a
+text (`avro/string`), as it is stored in its `main`, named by its URI;
+what is attached is not also said.
 
 ## Errors
 

@@ -116,7 +116,7 @@ test('avro-registry/types, avro-registry/get: what the registry holds by URI; on
     t.is(await types(exec(null, e.main)), '2 types in the schema registry.\nhaiccing/base/answer\nhaiccing/base/thing', 'listed, by URI; read from its main, no work folder needed')
     const one = await get(exec(null, e.main), { uri: ['main', 'haiccing/base/answer'] })
     const print = contracts([file('haiccing/base/answer', ANSWER)]).types[0].fingerprint
-    t.alike(one, { message: `haiccing/base/answer: An answer.\nIts fingerprint: ${print}.\n\n${JSON.stringify(ANSWER, null, 2)}`, attachments: [{ name: 'haiccing/base/answer', type: 'string', at: '/main/haiccing/base/answer.avsc' }] }, 'one: what it is, its fingerprint, its schema as stored; attached, where it is in its main')
+    t.alike(one, { message: `haiccing/base/answer: An answer.\nIts fingerprint: ${print}.`, attachments: [{ name: 'haiccing/base/answer', type: 'avro/string', value: JSON.stringify(ANSWER, null, 2) + '\n' }] }, 'one: what it is, its fingerprint; its schema attached, a text, as stored, not also said')
     t.is((await get(exec(null, e.main), { uri: ['haiccing/base/thing'] })).message.split('\n')[0], 'haiccing/base/thing: A thing.', 'one that names another, the URI written without its layer')
     await t.exception(get(exec(null, e.main), { uri: ['main', 'haiccing/base/nope'] }), /unknown type: haiccing\/base\/nope \(not in the schema registry: /, 'unknown: said')
     await t.exception(get(exec(null, e.main), { uri: ['main', '.'] }), /no type named: avro-registry\/get <org>\/<package>\/<name>/, 'none named: said')

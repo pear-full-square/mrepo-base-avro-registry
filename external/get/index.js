@@ -1,6 +1,6 @@
 // get: avro-registry/get <URI>, one type of the registry: what it is, its
-// fingerprint, its schema (README.md beside it).
-import { fileOf, held } from '../../internal/store/index.js'
+// fingerprint; its schema attached (README.md beside it).
+import { held } from '../../internal/store/index.js'
 import { contracts } from '../../internal/contract/index.js'
 
 export async function get (exec, { uri = ['.'] } = {}) {
@@ -19,5 +19,6 @@ export async function get (exec, { uri = ['.'] } = {}) {
   const made = types.find(t => t.uri === name)
   if (!made) throw new Error(`not a contract: ${problems.find(p => p.startsWith(`${name}:`)) ?? name} (avro-registry/load checks every one)`)
   const text = mine.bytes.toString()
-  return { message: [`${name}: ${JSON.parse(text).doc}`, `Its fingerprint: ${made.fingerprint}.`, '', text.trimEnd()].join('\n'), attachments: [{ name, type: 'string', at: fileOf(name) }] }
+  // its schema attached, a text, as it is stored: not also said
+  return { message: [`${name}: ${JSON.parse(text).doc}`, `Its fingerprint: ${made.fingerprint}.`].join('\n'), attachments: [{ name, type: 'avro/string', value: text }] }
 }
