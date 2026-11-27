@@ -40,10 +40,11 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
   `<work>/mrepos/local/avro-registry/avro/<org>/<package>/<name>.avsc`.
   The warm boot mounts the skeleton there, unchecked bytes; the
   registry, deployed into that folder, loads over it.
-- **The catalogue is the folder**, for now: the files there, what the
-  runtimes read. The `avro` layer in the repository, its register of
-  what is in use and its variants, comes with the avro package
-  (`base-docs-vision`, "Type system").
+- **The catalogue is still the folder**, the skeleton's files written
+  over: a first cut, not as agreed (`base-docs-vision`, "Solutions":
+  the registry starts from the skeleton, loads every type into its
+  mrepo, the types folder removed; every runtime asks it, a type cached
+  for good).
 - **Core types only**: variants are not here (the human, 2026-11-27:
   "Variants don't live here, and global visibility of variants is not
   in scope here").
