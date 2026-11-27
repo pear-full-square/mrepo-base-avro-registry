@@ -1,6 +1,6 @@
 # internal/
 
-The install's store and the registry's folder; a type file checked as a contract: what the actions use.
+The install's store and the registry's own data; a type file checked as a contract: what the actions use.
 
 ## Links
 

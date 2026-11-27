@@ -20,11 +20,11 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
 
 `<URI>: <what it is>` (its schema's `doc`); `Its fingerprint: <16 hex
 digits>.` (CRC-64-AVRO of its canonical form); an empty line, then its
-schema as it is stored. Attached: the file, where it is.
+schema as it is stored. Attached: where it is in its `main`
+(`/main/<URI>.avsc`).
 
 ## Errors
 
-- No work folder: `no work folder: the registry's folder is not here`.
 - None named: `no type named: avro-registry/get <org>/<package>/<name>`.
 - A URI the registry does not hold: `unknown type: <URI>`.
 - A file there that is no contract: `not a contract: <URI>: <what is

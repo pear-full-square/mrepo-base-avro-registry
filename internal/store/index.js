@@ -1,17 +1,14 @@
 // store: the install's store, where its placed packages are, and the
-// registry's folder, where its types are read from (README.md beside it).
+// registry's own data, its types in its main (README.md beside it).
 import { readFileSync, readdirSync, statSync, existsSync } from 'bare-fs'
-import { join, relative } from 'bare-path'
+import { join } from 'bare-path'
 import Bundle from 'bare-bundle'
 
 // The install's store, in its work folder.
 export const storeOf = work => join(work, 'packages')
-// The registry's folder: its mrepo's position (its unique URI), its avro
-// layer's folder. The warm boot mounts its skeleton there, every runtime
-// reads a type there.
-export const REGISTRY = 'local/avro-registry'
-export const LAYER = 'avro'
-export const mountOf = work => join(work, 'mrepos', ...REGISTRY.split('/'), LAYER)
+// The registry's type data: its main, a file a type at its URI.
+export const MAIN = '/main'
+export const fileOf = uri => `${MAIN}/${uri}.avsc`
 
 // The packages in a store: each bundle, <org>/<package>. -> [name...]
 export function placed (store) {
@@ -38,12 +35,14 @@ export function carried ({ store, pkg }) {
   return out
 }
 
-// The type files in the registry's folder, by URI. -> [uri...]
-export function listed (folder, at = folder) {
-  if (!existsSync(at)) return []
-  return readdirSync(at).sort().flatMap(n => {
-    const p = join(at, n)
-    if (statSync(p).isDirectory()) return listed(folder, p)
-    return n.endsWith('.avsc') ? [relative(folder, p).slice(0, -'.avsc'.length)] : []
-  })
+// The types the registry holds, in its main, as an execution reads them:
+// each by its URI with its bytes. -> [{ uri, bytes }], sorted by URI
+// log: none (reads only; the action that asks says what it read)
+export async function held (exec) {
+  const out = []
+  for (const [path] of await exec.select(`${MAIN}/*/*/*`)) {
+    if (!path.endsWith('.avsc')) continue
+    out.push({ uri: path.slice(MAIN.length + 1, -'.avsc'.length), bytes: await exec.read(path) })
+  }
+  return out.sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
 }

@@ -1,26 +1,25 @@
 # store
 
-The install's store, where its placed packages are, and the registry's folder, where its types are read from.
+The install's store, where its placed packages are, and the registry's own data, its types in its `main`.
 
-Files only: the runtime's file, path and bundle libraries. Its own copy
-of what the warm boot has too (`mrepo-base-warm-boot`, `internal/folders`):
-the schema-less and the schema-aware code are apart.
+The store read as files (the runtime's file, path and bundle
+libraries); the registry's data read through the execution, as any
+action reads its repository.
 
 ## Signature
 
 - `carried({ store, pkg })`: the type files a package's bundle carries:
   its own, `types/<name>.avsc`, named `<org>/<package>/<name>`.
-- `listed(folder)`: the type files in the registry's folder, by URI.
+- `held(exec)`: the types the registry holds, read from its `main`.
 
 ## Returns
 
 - `carried`: `[{ uri, file, bytes }]`, in path order.
-- `listed`: `[<URI>...]`, sorted.
+- `held`: `[{ uri, bytes }]`, sorted by URI.
 
 ## Also exported
 
-- `storeOf(work)`, `mountOf(work)`: `<work>/packages`,
-  `<work>/mrepos/local/avro-registry/avro` (the registry's own
-  position, its `avro` layer's folder).
-- `REGISTRY`, `LAYER`: `local/avro-registry`, `avro`.
+- `storeOf(work)`: `<work>/packages`.
+- `MAIN`, `fileOf(uri)`: `/main`, a type's file there,
+  `/main/<org>/<package>/<name>.avsc`.
 - `placed(store)`: the packages in a store, `[<org>/<package>...]`.
