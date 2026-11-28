@@ -1,6 +1,6 @@
 # load
 
-Builds the schema registry's type data from every package the install's sources offer, each type checked as a contract, strictly.
+Builds the registry's type data from every package in the install's sources, each type a contract, strictly.
 
 ## Signature
 
