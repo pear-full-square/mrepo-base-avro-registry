@@ -23,6 +23,14 @@ packages no longer in the sources: left as they are.`
 ## Errors
 
 - Its packages manifest not there: as reading it fails.
+- No packages in the sources (none recorded, or none in the folders
+  recorded): `no packages in the sources: <folders> (its packages
+  manifest's sources)`; a registry with nothing to load cannot
+  function, so the boot fails with it.
+- An organisation's manifest that is not JSON: `not a manifest: <its
+  path> (<why>)`.
+- A package's bundle that is none: `not a bundle: <package>, <its
+  path> (<why>)`.
 - A type file that is no contract: `not loaded: <k> type files are no
   contract, of <n> in the sources (strict: nothing loaded)`, then a line
   each, its URI and what is wrong: `not JSON`, `not a named type`,
@@ -40,7 +48,12 @@ packages no longer in the sources: left as they are.`
 - **Every package in the sources**, its own `types/<name>.avsc`: types
   are a package's, never a module's. The sources: the folders its own
   packages manifest records; in each, every organisation's folder with
-  a `manifest.json`; the first folder holding a package wins.
+  a `manifest.json`, each package of that organisation it names whose
+  bundle is there, as the boot finds one; the first folder holding a
+  package wins. A folder not there is said in its first step, the load
+  going on. A folder linked after the boot is not read: the manifests
+  are written at deploy (sources changing under a live install: not in
+  scope).
 - **Into its `main`**, `main/<org>/<package>/<name>.avsc`, committed
   with the request: nothing written outside its repository.
 - **Changed is another fingerprint**: other bytes with the same

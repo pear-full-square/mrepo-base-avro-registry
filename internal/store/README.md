@@ -12,9 +12,11 @@ repository.
 - `sourcesOf(exec)`: the folders of the install's sources, as its own
   packages manifest (`/packages/manifest.json`, `sources`) records
   them, in order.
-- `available(folders)`: every package they offer: in each folder, each
-  organisation's folder holding a `manifest.json`, each package it
-  names; the first folder holding a package wins.
+- `available(folders)`: every package they offer, as the boot finds
+  one: in each folder, each organisation's folder holding a
+  `manifest.json`, each package of that organisation it names whose
+  bundle is there; the first folder holding a package wins. A manifest
+  that is not JSON fails, saying which.
 - `carried({ pkg, file })`: the type files a package's bundle carries:
   its own, `types/<name>.avsc`, named `<org>/<package>/<name>`.
 - `held(exec)`: the types the registry holds, read from its `main`.

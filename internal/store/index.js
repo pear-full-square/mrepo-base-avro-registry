@@ -19,9 +19,11 @@ export async function sourcesOf (exec) {
   return sources.filter(s => s.startsWith('folder:')).map(s => s.slice('folder:'.length))
 }
 
-// Every package the sources offer: in each folder, each organisation's
-// folder holding a manifest.json, each package it names; the first folder
-// that holds a package wins. -> [{ pkg, file }], sorted by package
+// Every package the sources offer, as the boot finds one (mrepo-base-boot,
+// fetch): in each folder, each organisation's folder holding a
+// manifest.json, each package of that organisation it names whose bundle
+// is there; the first folder that holds a package wins. A manifest that is
+// not JSON fails, saying which. -> [{ pkg, file }], sorted by package
 export function available (folders) {
   const out = new Map()
   for (const folder of folders) {
@@ -29,8 +31,12 @@ export function available (folders) {
     for (const org of readdirSync(folder).sort()) {
       const mf = join(folder, org, 'manifest.json')
       if (!existsSync(mf)) continue
-      for (const [pkg, entry] of Object.entries(JSON.parse(readFileSync(mf, 'utf8')).packages ?? {})) {
-        if (!out.has(pkg)) out.set(pkg, join(folder, entry.file))
+      let packages
+      // catch: not JSON: said, which manifest
+      try { packages = JSON.parse(readFileSync(mf, 'utf8')).packages ?? {} } catch (err) { throw new Error(`not a manifest: ${mf} (${err.message})`, { cause: err }) }
+      for (const [pkg, entry] of Object.entries(packages)) {
+        const file = join(folder, entry.file)
+        if (pkg.split('/')[0] === org && !out.has(pkg) && existsSync(file)) out.set(pkg, file)
       }
     }
   }
@@ -41,7 +47,9 @@ export function available (folders) {
 // each by its URI, <org>/<package>/<name>. -> [{ uri, file, bytes }]
 const TYPE = /^\/types\/([^/]+)\.avsc$/
 export function carried ({ pkg, file: at }) {
-  const bundle = Bundle.from(readFileSync(at))
+  let bundle
+  // catch: not a bundle: said, which package, which file
+  try { bundle = Bundle.from(readFileSync(at)) } catch (err) { throw new Error(`not a bundle: ${pkg}, ${at} (${err.message})`, { cause: err }) }
   const out = []
   for (const file of Object.keys(bundle.files).sort()) {
     const m = TYPE.exec(file)

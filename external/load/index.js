@@ -3,13 +3,17 @@
 // (README.md beside it).
 import { fileOf, sourcesOf, available, carried, held } from '../../internal/store/index.js'
 import { contracts } from '../../internal/contract/index.js'
+import { existsSync } from 'bare-fs'
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 export async function load (exec) {
   const folders = await sourcesOf(exec)
   const packages = available(folders)
-  const files = await exec.step('sources', r => `The sources read, ${count(folders.length, 'folder', 'folders')}: ${count(packages.length, 'package', 'packages')}, ${count(r.length, 'type file', 'type files')}.`, async () => packages.flatMap(p => carried(p)))
+  // nothing to load: the registry cannot function, the load fails
+  if (!packages.length) throw new Error(`no packages in the sources: ${folders.length ? folders.join(', ') : 'none recorded'} (its packages manifest's sources)`)
+  const gone = folders.filter(f => !existsSync(f))
+  const files = await exec.step('sources', r => `The sources read, ${count(folders.length, 'folder', 'folders')}${gone.length ? ` (not there: ${gone.join(', ')})` : ''}: ${count(packages.length, 'package', 'packages')}, ${count(r.length, 'type file', 'type files')}.`, async () => packages.flatMap(p => carried(p)))
   const { types, problems } = await exec.step('contracts', r => `Each checked as a contract: ${r.types.length} pass, ${count(r.problems.length, 'problem', 'problems')}.`, async () => contracts(files))
   // Strict: one that is no contract and nothing is loaded; each said.
   if (problems.length) throw new Error([`not loaded: ${count(problems.length, 'type file is', 'type files are')} no contract, of ${files.length} in the sources (strict: nothing loaded)`, ...problems].join('\n'))

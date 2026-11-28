@@ -106,6 +106,19 @@ test('the sources: two folders, in order; a package in both, the first folder\'s
     t.is((await load(e)).split('\n')[0], 'Loaded: the schema registry holds the 2 types of the 2 packages in the sources, each a contract.', 'loaded from both')
     t.is(e.entries[0].line, 'The sources read, 2 folders: 2 packages, 2 type files.', 'its first step: the folders, the packages, the type files')
     t.is(JSON.parse(e.main.get('/main/haiccing/base/answer.avsc').toString()).doc, 'An answer.', 'the first folder\'s')
+    // as the boot finds a package: its bundle there, in its own organisation's manifest
+    const mf = join(one, 'haiccing', 'manifest.json')
+    const m = JSON.parse(readFileSync(mf, 'utf8')); m.packages['haiccing/gone'] = { file: 'haiccing/gone.bundle' }; m.packages['splectral/stray'] = { file: 'haiccing/base.bundle' }; writeFileSync(mf, JSON.stringify(m))
+    t.alike(available([one, two]).map(p => p.pkg), ['haiccing/base', 'splectral/other'], 'a package whose bundle is not there, or of another organisation than its manifest\'s: not offered')
+    const g = exec([join(one, 'gone'), one])
+    await load(g)
+    t.is(g.entries[0].line, `The sources read, 2 folders (not there: ${join(one, 'gone')}): 1 package, 1 type file.`, 'a folder not there: said, the load goes on')
+    writeFileSync(join(two, 'splectral', 'other.bundle'), 'not a bundle')
+    await t.exception(load(exec([two])), new RegExp(`not a bundle: splectral/other, ${join(two, 'splectral', 'other.bundle').replace(/[/.]/g, '\\$&')}`), 'a bundle that is none: failed, the package and the file said')
+    writeFileSync(join(two, 'splectral', 'manifest.json'), '{ not json')
+    await t.exception(load(exec([two])), /not a manifest: .*splectral\/manifest\.json/, 'a manifest that is not JSON: failed, which said')
+    await t.exception(load(exec([join(one, 'gone')])), /no packages in the sources: .*gone \(its packages manifest's sources\)/, 'no packages in the sources: the load fails')
+    await t.exception(load(exec([])), /no packages in the sources: none recorded/, 'no sources recorded: fails')
   } finally { for (const d of [one, two]) rmSync(d, { recursive: true, force: true }) }
 })
 
