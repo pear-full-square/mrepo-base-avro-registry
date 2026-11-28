@@ -1,25 +1,35 @@
 # store
 
-The install's store, where its placed packages are, and the registry's own data, its types in its `main`.
+The install's sources, where its packages are, and the registry's own data, its types in its `main`.
 
-The store read as files (the runtime's file, path and bundle
-libraries); the registry's data read through the execution, as any
-action reads its repository.
+The sources read as files (the runtime's file, path and bundle
+libraries), from the folders its packages manifest records; the
+registry's data read through the execution, as any action reads its
+repository.
 
 ## Signature
 
-- `carried({ store, pkg })`: the type files a package's bundle carries:
+- `sourcesOf(exec)`: the folders of the install's sources, as its own
+  packages manifest (`/packages/manifest.json`, `sources`) records
+  them, in order.
+- `available(folders)`: every package they offer, as the boot finds
+  one: in each folder, each organisation's folder holding a
+  `manifest.json`, each package of that organisation it names whose
+  bundle is there; the first folder holding a package wins. A manifest
+  that is not JSON fails, saying which.
+- `carried({ pkg, file })`: the type files a package's bundle carries:
   its own, `types/<name>.avsc`, named `<org>/<package>/<name>`.
 - `held(exec)`: the types the registry holds, read from its `main`.
 
 ## Returns
 
+- `sourcesOf`: `[<path>...]`.
+- `available`: `[{ pkg, file }]`, sorted by package.
 - `carried`: `[{ uri, file, bytes }]`, in path order.
 - `held`: `[{ uri, bytes }]`, sorted by URI.
 
 ## Also exported
 
-- `storeOf(work)`: `<work>/packages`.
 - `MAIN`, `fileOf(uri)`: `/main`, a type's file there,
   `/main/<org>/<package>/<name>.avsc`.
-- `placed(store)`: the packages in a store, `[<org>/<package>...]`.
+- `MANIFEST`: `/packages/manifest.json`.

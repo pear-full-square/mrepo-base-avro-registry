@@ -1,19 +1,22 @@
 // load: avro-registry/load, the registry's type data built from the
-// install's placed packages, strictly, into its main (README.md beside it).
-import { storeOf, fileOf, placed, carried, held } from '../../internal/store/index.js'
+// install's sources, every package they offer, strictly, into its main
+// (README.md beside it).
+import { fileOf, sourcesOf, available, carried, held } from '../../internal/store/index.js'
 import { contracts } from '../../internal/contract/index.js'
+import { existsSync } from 'bare-fs'
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 export async function load (exec) {
-  const work = exec.runtime.work
-  if (!work) throw new Error('no work folder: the install\'s store is not here')
-  const store = storeOf(work)
-  const packages = placed(store)
-  const files = await exec.step('store', r => `The store read, ${store}: ${count(packages.length, 'package', 'packages')}, ${count(r.length, 'type file', 'type files')}.`, async () => packages.flatMap(pkg => carried({ store, pkg })))
+  const folders = await sourcesOf(exec)
+  const packages = available(folders)
+  // nothing to load: the registry cannot function, the load fails
+  if (!packages.length) throw new Error(`no packages in the sources: ${folders.length ? folders.join(', ') : 'none recorded'} (its packages manifest's sources)`)
+  const gone = folders.filter(f => !existsSync(f))
+  const files = await exec.step('sources', r => `The sources read, ${count(folders.length, 'folder', 'folders')}${gone.length ? ` (not there: ${gone.join(', ')})` : ''}: ${count(packages.length, 'package', 'packages')}, ${count(r.length, 'type file', 'type files')}.`, async () => packages.flatMap(p => carried(p)))
   const { types, problems } = await exec.step('contracts', r => `Each checked as a contract: ${r.types.length} pass, ${count(r.problems.length, 'problem', 'problems')}.`, async () => contracts(files))
   // Strict: one that is no contract and nothing is loaded; each said.
-  if (problems.length) throw new Error([`not loaded: ${count(problems.length, 'type file is', 'type files are')} no contract, of ${files.length} in the store (strict: nothing loaded)`, ...problems].join('\n'))
+  if (problems.length) throw new Error([`not loaded: ${count(problems.length, 'type file is', 'type files are')} no contract, of ${files.length} in the sources (strict: nothing loaded)`, ...problems].join('\n'))
   // What it holds already, each with its fingerprint (what it holds was
   // loaded as a contract).
   const there = await exec.step('held', r => `Its main read: ${count(r.size, 'type', 'types')} held.`, async () => {
@@ -25,7 +28,7 @@ export async function load (exec) {
   // fingerprint), its descriptions edited, written again; another schema:
   // refused, nothing loaded (a schema never changes).
   const changed = types.filter(t => there.has(t.uri) && there.get(t.uri).fingerprint !== t.fingerprint)
-  if (changed.length) throw new Error([`not loaded: ${count(changed.length, 'type', 'types')} changed under a URI the registry holds (a schema never changes; strict: nothing loaded)`, ...changed.map(t => `${t.uri}: held with fingerprint ${there.get(t.uri).fingerprint ?? 'none (not a contract)'}, in the store ${t.fingerprint}`)].join('\n'))
+  if (changed.length) throw new Error([`not loaded: ${count(changed.length, 'type', 'types')} changed under a URI the registry holds (a schema never changes; strict: nothing loaded)`, ...changed.map(t => `${t.uri}: held with fingerprint ${there.get(t.uri).fingerprint ?? 'none (not a contract)'}, in the sources ${t.fingerprint}`)].join('\n'))
   let added = 0
   let again = 0
   for (const t of types) {
@@ -38,8 +41,8 @@ export async function load (exec) {
   const others = [...there.keys()].filter(u => !types.some(t => t.uri === u)).length
   // What is said: the outcome first, then a fact a line.
   return [
-    `Loaded: the schema registry holds the ${count(types.length, 'type', 'types')} of the ${count(packages.length, 'package', 'packages')} in the store, each a contract.`,
+    `Loaded: the schema registry holds the ${count(types.length, 'type', 'types')} of the ${count(packages.length, 'package', 'packages')} in the sources, each a contract.`,
     `In its main: ${added} added, ${again} written again (the same schema, its descriptions edited), the rest as they were.`,
-    ...(others > 0 ? [`${count(others, 'type', 'types')} more there, of packages no longer in the store: left as they are.`] : [])
+    ...(others > 0 ? [`${count(others, 'type', 'types')} more there, of packages no longer in the sources: left as they are.`] : [])
   ].join('\n')
 }
