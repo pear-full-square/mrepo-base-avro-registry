@@ -4,7 +4,7 @@ The mrepo avro-registry protocol: the schema registry's type data, an install's 
 
 The schema registry holds every core type of the install in its `main`,
 its visible state, a file a type at its URI. The protocol builds that
-from the packages in the install's store, checking each type file as a
+from every package the install's sources offer, checking each type file as a
 contract, and reads it: the types by URI, one with its fingerprint and
 its schema. Offered by `haiccing/base-component-avro-registry`.
 
@@ -26,20 +26,20 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
 
 - **Strict** (the human, 2026-11-27: "I propose to run strict. There is
   no leniency on contracts."): `load` checks every type file of every
-  placed package first; one that is no contract and nothing is loaded,
+  package in the sources first; one that is no contract and nothing is loaded,
   each problem said.
 - **A contract**: a schema (JSON, valid AVRO), a named type whose name
   is its URI's (`<org>/<package>/<name>`,
   `haiccing.basePackageRuntime.request`), a doc on it and on every
-  field all the way down, every type it names declared by a placed
-  package and a contract itself.
+  field all the way down, every type it names declared by a package
+  in the sources and a contract itself.
 - **Its type data in its `main`** (the human, 2026-11-27: "the schema
   registry holds the type data in main, it is its visible state"):
   `main/<org>/<package>/<name>.avsc`, a file a type while the file is
   its only asset; committed with the request that loaded it, its
   history the layer's.
 - **A schema never changes** (the human: "I am happy with refusal";
-  "yes fingerprint, as that is what it is for"): a type in the store
+  "yes fingerprint, as that is what it is for"): a type in the sources
   with another fingerprint than the one held under its URI is refused,
   nothing loaded; the same fingerprint, its descriptions edited, is
   the same schema, written again.
@@ -49,12 +49,17 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
 - **Core types only**: variants are not here (the human, 2026-11-27:
   "Variants don't live here, and global visibility of variants is not
   in scope here").
-- **A refresh**: `load` again adds what is missing, a package placed
-  since among it, and leaves the rest.
+- **From the sources** (the human, 2026-11-28: "The schema registry is
+  built from the packages in sources, the packages that can be loaded,
+  not those loaded at a moment in time"): the folders its own packages
+  manifest records (the boot writes them, every deploy passes them on);
+  in each, every organisation's folder with a `manifest.json`, each
+  package it names, the first folder holding a package winning.
+- **A refresh**: `load` again adds what is missing and leaves the rest.
 - **Schema-aware, apart from the warm boot**: what it needs of the
-  store is its own copy (`internal/store`); the engine is
+  sources is its own copy (`internal/store`); the engine is
   `mycelium-avro`.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): a work folder written for it, bundles in its store, an execution standing in for its repository: type files checked as contracts, loaded strictly into its main, listed, read; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): sources folders written for it, bundles named in their organisations' manifests, an execution standing in for its repository: type files checked as contracts, loaded strictly into its main, listed, read; each test by its name in [test/](test/).

@@ -60,7 +60,7 @@ export function contracts (files) {
       for (const name of refers(s.schema)) {
         if (name in named) continue
         const other = uriOf(name)
-        if (!other || !schemas.has(other)) throw new Error(`it names ${name}, which no placed package declares as a contract`)
+        if (!other || !schemas.has(other)) throw new Error(`it names ${name}, which no package in the sources declares as a contract`)
         if (path.includes(other)) throw new Error(`it names ${name}, which names it back`)
         if (!make(other, [...path, uri])) throw new Error(`it names ${name}, which is not a contract`)
       }

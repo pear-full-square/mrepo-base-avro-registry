@@ -1,32 +1,47 @@
-// store: the install's store, where its placed packages are, and the
+// store: the install's sources, where its packages are, and the
 // registry's own data, its types in its main (README.md beside it).
-import { readFileSync, readdirSync, statSync, existsSync } from 'bare-fs'
+import { readFileSync, readdirSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import Bundle from 'bare-bundle'
 
-// The install's store, in its work folder.
-export const storeOf = work => join(work, 'packages')
 // The registry's type data: its main, a file a type at its URI.
 export const MAIN = '/main'
 export const fileOf = uri => `${MAIN}/${uri}.avsc`
+// Its packages manifest, where the folders of the install's sources are
+// recorded (the boot writes them, every deploy passes them on).
+export const MANIFEST = '/packages/manifest.json'
 
-// The packages in a store: each bundle, <org>/<package>. -> [name...]
-export function placed (store) {
-  if (!existsSync(store)) return []
-  const out = []
-  for (const org of readdirSync(store).sort()) {
-    const d = join(store, org)
-    if (!statSync(d).isDirectory()) continue
-    for (const f of readdirSync(d).sort()) if (f.endsWith('.bundle')) out.push(`${org}/${f.slice(0, -'.bundle'.length)}`)
+// The install's sources as the registry's own packages manifest records
+// them: the folders, in order (folder:<path>). -> [path...]
+// log: none (reads only)
+export async function sourcesOf (exec) {
+  const { sources = [] } = JSON.parse((await exec.read(MANIFEST)).toString())
+  return sources.filter(s => s.startsWith('folder:')).map(s => s.slice('folder:'.length))
+}
+
+// Every package the sources offer: in each folder, each organisation's
+// folder holding a manifest.json, each package it names; the first folder
+// that holds a package wins. -> [{ pkg, file }], sorted by package
+export function available (folders) {
+  const out = new Map()
+  for (const folder of folders) {
+    if (!existsSync(folder)) continue
+    for (const org of readdirSync(folder).sort()) {
+      const mf = join(folder, org, 'manifest.json')
+      if (!existsSync(mf)) continue
+      for (const [pkg, entry] of Object.entries(JSON.parse(readFileSync(mf, 'utf8')).packages ?? {})) {
+        if (!out.has(pkg)) out.set(pkg, join(folder, entry.file))
+      }
+    }
   }
-  return out
+  return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([pkg, file]) => ({ pkg, file }))
 }
 
 // The type files a package's bundle carries: its own, types/<name>.avsc,
 // each by its URI, <org>/<package>/<name>. -> [{ uri, file, bytes }]
 const TYPE = /^\/types\/([^/]+)\.avsc$/
-export function carried ({ store, pkg }) {
-  const bundle = Bundle.from(readFileSync(join(store, `${pkg}.bundle`)))
+export function carried ({ pkg, file: at }) {
+  const bundle = Bundle.from(readFileSync(at))
   const out = []
   for (const file of Object.keys(bundle.files).sort()) {
     const m = TYPE.exec(file)

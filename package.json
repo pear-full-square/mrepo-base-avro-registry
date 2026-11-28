@@ -1,7 +1,7 @@
 {
   "name": "mrepo-base-avro-registry",
   "version": "0.1.0",
-  "description": "Module: the mrepo avro-registry protocol, the schema registry's type data: the core types an install's placed packages declare, each checked as a contract, loaded strictly into its main, listed and read.",
+  "description": "Module: the mrepo avro-registry protocol, the schema registry's type data: the core types the packages in an install's sources declare, each checked as a contract, loaded strictly into its main, listed and read.",
   "type": "module",
   "main": "index.js",
   "scripts": {
