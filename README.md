@@ -43,9 +43,10 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
   with another fingerprint than the one held under its URI is refused,
   nothing loaded; the same fingerprint, its descriptions edited, is
   the same schema, written again.
-- **Not read by a runtime**: a runtime checks by its own mrepo's `avro`
-  layer; asking the registry for a type it does not hold is not built
-  yet (`base-docs-vision`, "Type system").
+- **Asked by a runtime**: a runtime converts by its own mrepo's `avro`
+  layer; a type it needs and does not hold it requests here, by
+  `avro-registry/get` through the link in that layer
+  (`mrepo-base-runtime`, `request-type`), and keeps it.
 - **Core types only**: variants are not here (the human, 2026-11-27:
   "Variants don't live here, and global visibility of variants is not
   in scope here").
