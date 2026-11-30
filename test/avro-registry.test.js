@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import Bundle from 'bare-bundle'
-import { load, types, get, fileOf, sourcesOf, available, carried, held, MAIN, MANIFEST, contracts, documented } from '../index.js'
+import { load, types, get, schemaWritten, SCHEMA, fileOf, sourcesOf, available, carried, held, MAIN, MANIFEST, contracts, documented } from '../index.js'
 
 // A package in a sources folder: a bundle, its files given, named in its
 // organisation's manifest.json.
@@ -155,7 +155,10 @@ test('avro-registry/types, avro-registry/get: what the registry holds by URI; on
     t.is(await types(exec(null, e.main)), '2 types in the schema registry.\nhaiccing/base/answer\nhaiccing/base/thing', 'listed, by URI; read from its main, no sources needed')
     const one = await get(exec(null, e.main), { uri: ['main', 'haiccing/base/answer'] })
     const print = contracts([file('haiccing/base/answer', ANSWER)]).types[0].fingerprint
-    t.alike(one, { message: `haiccing/base/answer: An answer.\nIts fingerprint: ${print}.`, attachments: [{ name: 'haiccing/base/answer', type: 'avro/string', value: JSON.stringify(ANSWER, null, 2) + '\n' }] }, 'one: what it is, its fingerprint; its schema attached, a text, as stored, not also said')
+    t.alike(one, { message: `haiccing/base/answer: An answer.\nIts fingerprint: ${print}.`, attachments: [{ name: 'haiccing/base/answer', type: SCHEMA, content: schemaWritten({ text: JSON.stringify(ANSWER, null, 2) + '\n' }) }] }, 'one: what it is, its fingerprint; its schema attached by the registry\'s type, the wrapper built, as stored, not also said')
+    t.is(SCHEMA, 'haiccing/base-component-avro-registry/schema', 'the type the registry declares for the schema it attaches')
+    // (the binary of a record of one string is the string's: its length, then its text)
+    t.alike([...Buffer.from(schemaWritten({ text: 'hi' }), 'base64')], [4, 104, 105], 'the fixed writer: the string\'s binary, base64')
     t.is((await get(exec(null, e.main), { uri: ['haiccing/base/thing'] })).message.split('\n')[0], 'haiccing/base/thing: A thing.', 'one that names another, the URI written without its layer')
     await t.exception(get(exec(null, e.main), { uri: ['main', 'haiccing/base/nope'] }), /unknown type: haiccing\/base\/nope \(not in the schema registry: /, 'unknown: said')
     await t.exception(get(exec(null, e.main), { uri: ['main', '.'] }), /no type named: avro-registry\/get <org>\/<package>\/<name>/, 'none named: said')

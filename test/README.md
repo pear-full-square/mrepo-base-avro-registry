@@ -8,4 +8,4 @@ The tests of mrepo-base-avro-registry, a section per file, each test by its name
 - avro-registry/load: every package the sources offer, its types, each a contract, committed into the registry's main; again, nothing written; a description edited, written again
 - the sources: two folders, in order; a package in both, the first folder's; an organisation's folder without a manifest, and a folder not there, offer nothing
 - strict: one type file that is no contract and nothing is loaded; a type changed under a URI it holds refused, nothing loaded
-- avro-registry/types, avro-registry/get: what the registry holds by URI; one, what it is, its fingerprint, its schema; an unknown one said
+- avro-registry/types, avro-registry/get: what the registry holds by URI; one, what it is, its fingerprint, its schema attached by the registry's type, its content by a fixed writer; an unknown one said
