@@ -21,9 +21,10 @@ repository.
   its own, `types/<name>.avsc` at any depth below `types/`, named
   `<org>/<package>/<path>` (`types/hook/script.avsc`,
   `haiccing/base-package-runtime/hook/script`, a declared variant).
-- `held(exec)`: the types the registry holds, read from its `main`: a
-  type of three parts and a declared variant of four
-  (`/main/*/*/*`, `/main/*/*/*/*`).
+- `held(exec)`: the types the registry holds, read from its `main` at
+  any depth, level by level from a type's three parts until a level
+  holds nothing: a type, its variant, a variant of that (every type and
+  subtype unique by its name: `base-docs-avro`, "Core types").
 
 ## Returns
 

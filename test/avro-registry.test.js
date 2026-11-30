@@ -33,7 +33,7 @@ const exec = (folders, main = new Map()) => ({
   entries: [],
   log (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); this.entries.push({ level, event, line }) },
   step: async function (event, line, fn) { const r = await fn(); this.entries.push({ level: 'verbose', event, line: typeof line === 'function' ? line(r) : line }); return r },
-  select: async pattern => { if (!['/main/*/*/*', '/main/*/*/*/*'].includes(pattern)) throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === pattern.split('/').length).sort().map(k => [k, {}]) },
+  select: async pattern => { if (!/^\/main(\/\*){3,}$/.test(pattern)) throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === pattern.split('/').length).sort().map(k => [k, {}]) },
   read: async path => {
     if (path === MANIFEST && folders) return Buffer.from(JSON.stringify({ packages: {}, sources: [].concat(folders).map(f => `folder:${f}`) }))
     if (!main.has(path)) throw new Error(`nothing at ${path}`)
@@ -105,11 +105,11 @@ test('types at any depth: a declared variant below types/ gathered by its URI, l
   const work = mkdtempSync(join(tmpdir(), 'registry-depth-'))
   try {
     const SCRIPT = { type: 'record', name: 'haiccing.base.script', doc: 'A script.', fields: [{ name: 'text', type: 'string', doc: 'its text' }] }
-    pkg(work, 'haiccing/base', { '/types/script.avsc': SCRIPT, '/types/hook/script.avsc': { ...SCRIPT, name: 'haiccing.base.hook.script', doc: 'A hook.' }, '/types/hook/README.md': '# not one' })
-    t.alike(carried(available([work])[0]).map(c => c.uri), ['haiccing/base/hook/script', 'haiccing/base/script'], 'carried: its types/ at any depth, each by its URI')
+    pkg(work, 'haiccing/base', { '/types/script.avsc': SCRIPT, '/types/hook/script.avsc': { ...SCRIPT, name: 'haiccing.base.hook.script', doc: 'A hook.' }, '/types/hook/README.md': '# not one', '/types/boot/hook/script.avsc': { ...SCRIPT, name: 'haiccing.base.boot.hook.script', doc: 'A boot hook.' } })
+    t.alike(carried(available([work])[0]).map(c => c.uri), ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script'], 'carried: its types/ at any depth, each by its URI')
     const e = exec(work)
     await load(e)
-    t.alike([[...e.main.keys()].sort(), (await held(e)).map(h => h.uri)], [['/main/haiccing/base/hook/script.avsc', '/main/haiccing/base/script.avsc'], ['haiccing/base/hook/script', 'haiccing/base/script']], 'in its main at its URI; held: a type of three parts, a declared variant of four')
+    t.alike([[...e.main.keys()].sort(), (await held(e)).map(h => h.uri)], [['/main/haiccing/base/boot/hook/script.avsc', '/main/haiccing/base/hook/script.avsc', '/main/haiccing/base/script.avsc'], ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script']], 'in its main at its URI; held at any depth: a type, its variant, a variant of that')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 

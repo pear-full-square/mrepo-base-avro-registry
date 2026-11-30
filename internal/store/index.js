@@ -60,14 +60,21 @@ export function carried ({ pkg, file: at }) {
 }
 
 // The types the registry holds, in its main, as an execution reads them:
-// each by its URI with its bytes: a type of three parts, a declared variant
-// of four (<org>/<package>/<variant>/<name>). -> [{ uri, bytes }], sorted by URI
+// each by its URI with its bytes, at any depth: a type of three parts
+// (<org>/<package>/<name>), a declared variant one more for each variant
+// made in sequence (<org>/<package>/<variant>/<name>, and on); every type
+// and subtype unique by its name in the family. -> [{ uri, bytes }], sorted by URI
 // log: none (reads only; the action that asks says what it read)
 export async function held (exec) {
   const out = []
-  for (const [path] of [...await exec.select(`${MAIN}/*/*/*`), ...await exec.select(`${MAIN}/*/*/*/*`)]) {
-    if (!path.endsWith('.avsc')) continue
-    out.push({ uri: path.slice(MAIN.length + 1, -'.avsc'.length), bytes: await exec.read(path) })
+  // level by level below main, from a type's three parts, until a level holds nothing
+  for (let depth = 3; ; depth++) {
+    const found = await exec.select(`${MAIN}${'/*'.repeat(depth)}`)
+    if (!found.length) break
+    for (const [path] of found) {
+      if (!path.endsWith('.avsc')) continue
+      out.push({ uri: path.slice(MAIN.length + 1, -'.avsc'.length), bytes: await exec.read(path) })
+    }
   }
   return out.sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
 }
