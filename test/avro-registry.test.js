@@ -8,7 +8,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import Bundle from 'bare-bundle'
-import { load, types, get, schemaWritten, SCHEMA, fileOf, sourcesOf, available, carried, held, MAIN, MANIFEST, contracts, documented } from '../index.js'
+import { latest, record, pathOf } from 'mycelium-topic-folder'
+import { MANIFEST, MANIFEST_TYPE } from 'mrepo-base-request'
+import { load, types, get, schemaWritten, SCHEMA, sourcesOf, available, carried, held, MAIN, HELD_TYPE, contracts, documented } from '../index.js'
 
 // A package in a sources folder: a bundle, its files given, named in its
 // organisation's manifest.json.
@@ -24,23 +26,31 @@ function pkg (src, name, files) {
   writeFileSync(mf, JSON.stringify(m))
 }
 // An execution as an action sees it: its log, its steps, and its
-// repository, here a map of what its main holds (read, selected, written:
-// what an action puts is there for the next) and its packages manifest,
-// recording the sources folders given.
+// repository, here a map of what its main holds, its records (read,
+// selected, written: what an action puts is there for the next) and its
+// packages manifest's record, recording the sources folders given.
+const MANIFEST_AT = pathOf(MANIFEST, 1762732800000)
 const exec = (folders, main = new Map()) => ({
   runtime: {},
   main,
   entries: [],
   log (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); this.entries.push({ level, event, line }) },
   step: async function (event, line, fn) { const r = await fn(); this.entries.push({ level: 'verbose', event, line: typeof line === 'function' ? line(r) : line }); return r },
-  select: async pattern => { if (!/^\/main(\/\*){3,}$/.test(pattern)) throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === pattern.split('/').length).sort().map(k => [k, {}]) },
+  select: async pattern => {
+    if (pattern === `${MANIFEST}/*`) return folders ? [[MANIFEST_AT, {}]] : []
+    if (pattern !== `${MAIN}/*`) throw new Error(`selected: ${pattern}`)
+    return [...main.keys()].sort().map(k => [k, {}])
+  },
   read: async path => {
-    if (path === MANIFEST && folders) return Buffer.from(JSON.stringify({ packages: {}, sources: [].concat(folders).map(f => `folder:${f}`) }))
+    if (path === MANIFEST_AT && folders) return Buffer.from(JSON.stringify(record(MANIFEST, MANIFEST_TYPE, { packages: [], sources: [].concat(folders).map(f => `folder:${f}`), store: null }, 1762732800000)))
     if (!main.has(path)) throw new Error(`nothing at ${path}`)
     return main.get(path)
   },
-  put: (path, bytes) => { if (!path.startsWith('/main/')) throw new Error(`not its main: ${path}`); main.set(path, Buffer.from(bytes)) }
+  put: (path, bytes) => { if (!/^\/main\/\d{13}\.json$/.test(path)) throw new Error(`not a record of its main: ${path}`); main.set(path, Buffer.from(bytes)) }
 })
+// What its main holds: its latest record's types, each schema's text by URI.
+const typesIn = async main => (await latest(exec(null, main), MAIN))?.value?.types ?? {}
+const textOf = async (main, uri) => JSON.parse((await typesIn(main))[uri].text)
 const file = (uri, schema) => ({ uri, bytes: Buffer.from(typeof schema === 'string' ? schema : JSON.stringify(schema)) })
 
 // Contracts: named by their URIs, documented throughout; one names another.
@@ -88,16 +98,18 @@ test('avro-registry/load: every package the sources offer, its types, each a con
     pkg(work, 'haiccing/base', { '/types/answer.avsc': ANSWER, '/types/thing.avsc': THING, '/types/README.md': '# not one', '/modules/pear-full-square/some-module/types/inner.avsc': 'not one either' })
     pkg(work, 'haiccing/plain', { '/README.md': '# none' })
     pkg(work, 'splectral/other', { '/types/kind.avsc': KIND })
-    t.alike([await sourcesOf(exec(work)), MAIN, fileOf('haiccing/base/answer'), available([work]).map(p => p.pkg), carried(available([work])[0]).map(c => c.uri)], [[work], '/main', '/main/haiccing/base/answer.avsc', ['haiccing/base', 'haiccing/plain', 'splectral/other'], ['haiccing/base/answer', 'haiccing/base/thing']], 'the sources its manifest records; its own data its main, a file a type at its URI; the packages the sources offer, a package\'s own types/')
+    t.alike([await sourcesOf(exec(work)), MAIN, HELD_TYPE, available([work]).map(p => p.pkg), carried(available([work])[0]).map(c => c.uri)], [[work], '/main', 'haiccing/base-component-avro-registry/held-types', ['haiccing/base', 'haiccing/plain', 'splectral/other'], ['haiccing/base/answer', 'haiccing/base/thing']], 'the sources its manifest\'s latest records; its own data its main, one topic, the types held; the packages the sources offer, a package\'s own types/')
     const e = exec(work)
     t.is(await load(e), 'Loaded: the schema registry holds the 3 types of the 3 packages in the sources, each a contract.\nIn its main: 3 added, 0 written again (the same schema, its descriptions edited), the rest as they were.', 'loaded: said')
     t.alike(e.entries.map(x => x.line), ['The sources read, 1 folder: 3 packages, 3 type files.', 'Each checked as a contract: 3 pass, 0 problems.', 'Its main read: 0 types held.', 'Into its main: 3 added, 0 written again.'], 'its steps, a line each')
-    t.alike([[...e.main.keys()].sort(), JSON.parse(e.main.get('/main/splectral/other/kind.avsc').toString()), (await held(e)).map(h => h.uri)], [['/main/haiccing/base/answer.avsc', '/main/haiccing/base/thing.avsc', '/main/splectral/other/kind.avsc'], KIND, ['haiccing/base/answer', 'haiccing/base/thing', 'splectral/other/kind']], 'in its main: a file a type at its URI, its bytes as carried; held, by URI')
+    const [only] = [...e.main.values()].map(b => JSON.parse(b.toString()))
+    t.alike([e.main.size, only.topic, only.headers.valueType, Object.keys(await typesIn(e.main)).sort(), await textOf(e.main, 'splectral/other/kind'), (await held(e)).map(h => h.uri)], [1, '/main', HELD_TYPE, ['haiccing/base/answer', 'haiccing/base/thing', 'splectral/other/kind'], KIND, ['haiccing/base/answer', 'haiccing/base/thing', 'splectral/other/kind']], 'in its main: one record, the types held by URI, each its text as carried; held, by URI')
     t.is(existsSync(join(work, 'mrepos')), false, 'no folder written: its data is its repository\'s')
     t.is((await load(exec(work, e.main))).split('\n')[1], 'In its main: 0 added, 0 written again (the same schema, its descriptions edited), the rest as they were.', 'again: nothing written')
+    t.is(e.main.size, 1, 'no record more')
     pkg(work, 'haiccing/base', { '/types/answer.avsc': { ...ANSWER, doc: 'An answer, said better.' } })
     t.is((await load(exec(work, e.main))).split('\n').slice(1).join('\n'), 'In its main: 0 added, 1 written again (the same schema, its descriptions edited), the rest as they were.\n1 type more there, of packages no longer in the sources: left as they are.', 'a description edited: the same fingerprint, written again; a type its package no longer carries left, said')
-    t.is(JSON.parse(e.main.get('/main/haiccing/base/answer.avsc').toString()).doc, 'An answer, said better.', 'its file the package\'s again')
+    t.alike([e.main.size, (await textOf(e.main, 'haiccing/base/answer')).doc, Object.keys(await typesIn(e.main)).length], [2, 'An answer, said better.', 3], 'a new record, its text the package\'s again, the others kept')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
@@ -109,7 +121,7 @@ test('types at any depth: a declared variant below types/ gathered by its URI, l
     t.alike(carried(available([work])[0]).map(c => c.uri), ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script'], 'carried: its types/ at any depth, each by its URI')
     const e = exec(work)
     await load(e)
-    t.alike([[...e.main.keys()].sort(), (await held(e)).map(h => h.uri)], [['/main/haiccing/base/boot/hook/script.avsc', '/main/haiccing/base/hook/script.avsc', '/main/haiccing/base/script.avsc'], ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script']], 'in its main at its URI; held at any depth: a type, its variant, a variant of that')
+    t.alike([Object.keys(await typesIn(e.main)).sort(), (await held(e)).map(h => h.uri)], [['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script'], ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script']], 'in its main by its URI; held at any depth: a type, its variant, a variant of that')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
@@ -125,7 +137,7 @@ test('the sources: two folders, in order; a package in both, the first folder\'s
     const e = exec([one, two])
     t.is((await load(e)).split('\n')[0], 'Loaded: the schema registry holds the 2 types of the 2 packages in the sources, each a contract.', 'loaded from both')
     t.is(e.entries[0].line, 'The sources read, 2 folders: 2 packages, 2 type files.', 'its first step: the folders, the packages, the type files')
-    t.is(JSON.parse(e.main.get('/main/haiccing/base/answer.avsc').toString()).doc, 'An answer.', 'the first folder\'s')
+    t.is((await textOf(e.main, 'haiccing/base/answer')).doc, 'An answer.', 'the first folder\'s')
     // as the boot finds a package: its bundle there, in its own organisation's manifest
     const mf = join(one, 'haiccing', 'manifest.json')
     const m = JSON.parse(readFileSync(mf, 'utf8')); m.packages['haiccing/gone'] = { file: 'haiccing/gone.bundle' }; m.packages['splectral/stray'] = { file: 'haiccing/base.bundle' }; writeFileSync(mf, JSON.stringify(m))
@@ -183,7 +195,8 @@ test('avro-registry/types, avro-registry/get: what the registry holds by URI; on
     await t.exception(get(exec(null, e.main), { uri: ['main', 'haiccing/base/nope'] }), /unknown type: haiccing\/base\/nope \(not in the schema registry: /, 'unknown: said')
     await t.exception(get(exec(null, e.main), { uri: ['main', '.'] }), /no type named: avro-registry\/get <org>\/<package>\/<name>/, 'none named: said')
     await t.exception(get(exec(null, e.main), { uri: ['main', '../../x'] }), /not a type's URI/, 'a URI that leaves it: refused')
-    e.main.set('/main/haiccing/base/loose.avsc', Buffer.from('{}'))
+    const all = await typesIn(e.main)
+    e.main.set(pathOf(MAIN, 1895312345678), Buffer.from(JSON.stringify(record(MAIN, HELD_TYPE, { types: { ...all, 'haiccing/base/loose': { text: '{}' } } }, 1895312345678))))
     await t.exception(get(exec(null, e.main), { uri: ['main', 'haiccing/base/loose'] }), /not a contract: haiccing\/base\/loose: not a named type/, 'a file there that is no contract: said, not read as one')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })

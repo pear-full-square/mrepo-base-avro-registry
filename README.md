@@ -3,7 +3,8 @@
 The mrepo avro-registry protocol: the schema registry's type data, an install's core types, each a contract.
 
 The schema registry holds every core type of the install in its `main`,
-its visible state, a file a type at its URI. The protocol builds that
+its visible state, one topic: its latest record's value the document of
+the types by URI, a `held-types` (each a `schema`, `{ text }`). The protocol builds that
 from every package the install's sources offer, checking each type file as a
 contract, and reads it: the types by URI, one with its fingerprint and
 its schema. Offered by `haiccing/base-component-avro-registry`.
@@ -35,11 +36,15 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
   in the sources and a contract itself.
 - **Its type data in its `main`** (the human, 2026-11-27: "the schema
   registry holds the type data in main, it is its visible state"):
-  `main/<org>/<package>/<name>.avsc`, a file a type while the file is
-  its only asset; a package's `types/` gathered at any depth, a
-  declared variant at its URI (`main/<org>/<package>/<variant>/<name>.avsc`,
-  `haiccing/base-package-runtime/hook/script`); committed with the request that loaded it, its
-  history the layer's.
+  one topic, `/main`, records of the types held (`held-types`, the
+  component's type: `{ types: { <uri>: { text } } }`, each a type's
+  schema text by its URI), a new record by the update helper
+  (`mycelium-topic-folder`'s `update`) when a load changes what it
+  holds; a package's `types/` gathered at any depth, a declared variant
+  at its URI (`haiccing/base-package-runtime/hook/script`); committed
+  with the request that loaded it, its history the layer's. Its
+  variant, `avro/variants/main`, `.../held-types/record`, laid by the
+  component (`base-docs-avro`, "`base` runs on data change records").
 - **A schema never changes** (the human: "I am happy with refusal";
   "yes fingerprint, as that is what it is for"): a type in the sources
   with another fingerprint than the one held under its URI is refused,
@@ -59,7 +64,7 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
 - **From the sources** (the human, 2026-11-28: "The schema registry is
   built from the packages in sources, the packages that can be loaded,
   not those loaded at a moment in time"): the folders its own packages
-  manifest records (the boot writes them, every deploy passes them on);
+  manifest's latest records (the boot writes them, every deploy passes them on);
   in each, every organisation's folder with a `manifest.json`, each
   package it names, the first folder holding a package winning.
 - **A refresh**: `load` again adds what is missing and leaves the rest.

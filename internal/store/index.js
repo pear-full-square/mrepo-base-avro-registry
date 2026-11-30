@@ -3,19 +3,21 @@
 import { readFileSync, readdirSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import Bundle from 'bare-bundle'
+import { latest } from 'mycelium-topic-folder'
+import { manifestOf } from 'mrepo-base-request'
 
-// The registry's type data: its main, a file a type at its URI.
+// The registry's type data: its main, one topic, its value the document of
+// the types by URI, a held-types ({ types: { <uri>: schema } }, each
+// { text }, the schema's JSON text; the component's types).
 export const MAIN = '/main'
-export const fileOf = uri => `${MAIN}/${uri}.avsc`
-// Its packages manifest, where the folders of the install's sources are
-// recorded (the boot writes them, every deploy passes them on).
-export const MANIFEST = '/packages/manifest.json'
+export const HELD_TYPE = 'haiccing/base-component-avro-registry/held-types'
 
 // The install's sources as the registry's own packages manifest records
-// them: the folders, in order (folder:<path>). -> [path...]
+// them (its latest: the boot writes them, every deploy passes them on):
+// the folders, in order (folder:<path>). -> [path...]
 // log: none (reads only)
 export async function sourcesOf (exec) {
-  const { sources = [] } = JSON.parse((await exec.read(MANIFEST)).toString())
+  const sources = (await manifestOf(exec))?.sources ?? []
   return sources.filter(s => s.startsWith('folder:')).map(s => s.slice('folder:'.length))
 }
 
@@ -59,22 +61,14 @@ export function carried ({ pkg, file: at }) {
   return out
 }
 
-// The types the registry holds, in its main, as an execution reads them:
-// each by its URI with its bytes, at any depth: a type of three parts
-// (<org>/<package>/<name>), a declared variant one more for each variant
-// made in sequence (<org>/<package>/<variant>/<name>, and on); every type
-// and subtype unique by its name in the family. -> [{ uri, bytes }], sorted by URI
+// The types the registry holds, its main's latest record, as an execution
+// reads it: each by its URI with its bytes (the schema's text); a URI at
+// any depth: a type of three parts (<org>/<package>/<name>), a declared
+// variant one more for each variant made in sequence; every type and
+// subtype unique by its name in the family. None, or a tombstone: none.
+// -> [{ uri, bytes }], sorted by URI
 // log: none (reads only; the action that asks says what it read)
 export async function held (exec) {
-  const out = []
-  // level by level below main, from a type's three parts, until a level holds nothing
-  for (let depth = 3; ; depth++) {
-    const found = await exec.select(`${MAIN}${'/*'.repeat(depth)}`)
-    if (!found.length) break
-    for (const [path] of found) {
-      if (!path.endsWith('.avsc')) continue
-      out.push({ uri: path.slice(MAIN.length + 1, -'.avsc'.length), bytes: await exec.read(path) })
-    }
-  }
-  return out.sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
+  const types = (await latest(exec, MAIN))?.value?.types ?? {}
+  return Object.entries(types).map(([uri, { text }]) => ({ uri, bytes: Buffer.from(text) })).sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
 }
