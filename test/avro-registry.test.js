@@ -33,7 +33,7 @@ const exec = (folders, main = new Map()) => ({
   entries: [],
   log (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); this.entries.push({ level, event, line }) },
   step: async function (event, line, fn) { const r = await fn(); this.entries.push({ level: 'verbose', event, line: typeof line === 'function' ? line(r) : line }); return r },
-  select: async pattern => { if (pattern !== '/main/*/*/*') throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === 5).sort().map(k => [k, {}]) },
+  select: async pattern => { if (!['/main/*/*/*', '/main/*/*/*/*'].includes(pattern)) throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === pattern.split('/').length).sort().map(k => [k, {}]) },
   read: async path => {
     if (path === MANIFEST && folders) return Buffer.from(JSON.stringify({ packages: {}, sources: [].concat(folders).map(f => `folder:${f}`) }))
     if (!main.has(path)) throw new Error(`nothing at ${path}`)
@@ -98,6 +98,18 @@ test('avro-registry/load: every package the sources offer, its types, each a con
     pkg(work, 'haiccing/base', { '/types/answer.avsc': { ...ANSWER, doc: 'An answer, said better.' } })
     t.is((await load(exec(work, e.main))).split('\n').slice(1).join('\n'), 'In its main: 0 added, 1 written again (the same schema, its descriptions edited), the rest as they were.\n1 type more there, of packages no longer in the sources: left as they are.', 'a description edited: the same fingerprint, written again; a type its package no longer carries left, said')
     t.is(JSON.parse(e.main.get('/main/haiccing/base/answer.avsc').toString()).doc, 'An answer, said better.', 'its file the package\'s again')
+  } finally { rmSync(work, { recursive: true, force: true }) }
+})
+
+test('types at any depth: a declared variant below types/ gathered by its URI, loaded and held beside the others', async (t) => {
+  const work = mkdtempSync(join(tmpdir(), 'registry-depth-'))
+  try {
+    const SCRIPT = { type: 'record', name: 'haiccing.base.script', doc: 'A script.', fields: [{ name: 'text', type: 'string', doc: 'its text' }] }
+    pkg(work, 'haiccing/base', { '/types/script.avsc': SCRIPT, '/types/hook/script.avsc': { ...SCRIPT, name: 'haiccing.base.hook.script', doc: 'A hook.' }, '/types/hook/README.md': '# not one' })
+    t.alike(carried(available([work])[0]).map(c => c.uri), ['haiccing/base/hook/script', 'haiccing/base/script'], 'carried: its types/ at any depth, each by its URI')
+    const e = exec(work)
+    await load(e)
+    t.alike([[...e.main.keys()].sort(), (await held(e)).map(h => h.uri)], [['/main/haiccing/base/hook/script.avsc', '/main/haiccing/base/script.avsc'], ['haiccing/base/hook/script', 'haiccing/base/script']], 'in its main at its URI; held: a type of three parts, a declared variant of four')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 

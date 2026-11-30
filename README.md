@@ -36,7 +36,9 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
 - **Its type data in its `main`** (the human, 2026-11-27: "the schema
   registry holds the type data in main, it is its visible state"):
   `main/<org>/<package>/<name>.avsc`, a file a type while the file is
-  its only asset; committed with the request that loaded it, its
+  its only asset; a package's `types/` gathered at any depth, a
+  declared variant at its URI (`main/<org>/<package>/<variant>/<name>.avsc`,
+  `haiccing/base-package-runtime/hook/script`); committed with the request that loaded it, its
   history the layer's.
 - **A schema never changes** (the human: "I am happy with refusal";
   "yes fingerprint, as that is what it is for"): a type in the sources

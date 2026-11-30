@@ -43,9 +43,10 @@ export function available (folders) {
   return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([pkg, file]) => ({ pkg, file }))
 }
 
-// The type files a package's bundle carries: its own, types/<name>.avsc,
-// each by its URI, <org>/<package>/<name>. -> [{ uri, file, bytes }]
-const TYPE = /^\/types\/([^/]+)\.avsc$/
+// The type files a package's bundle carries: its own, types/<name>.avsc
+// at any depth below types/ (a declared variant: types/hook/script.avsc),
+// each by its URI, <org>/<package>/<path>. -> [{ uri, file, bytes }]
+const TYPE = /^\/types\/((?:[^/]+\/)*[^/]+)\.avsc$/
 export function carried ({ pkg, file: at }) {
   let bundle
   // catch: not a bundle: said, which package, which file
@@ -59,11 +60,12 @@ export function carried ({ pkg, file: at }) {
 }
 
 // The types the registry holds, in its main, as an execution reads them:
-// each by its URI with its bytes. -> [{ uri, bytes }], sorted by URI
+// each by its URI with its bytes: a type of three parts, a declared variant
+// of four (<org>/<package>/<variant>/<name>). -> [{ uri, bytes }], sorted by URI
 // log: none (reads only; the action that asks says what it read)
 export async function held (exec) {
   const out = []
-  for (const [path] of await exec.select(`${MAIN}/*/*/*`)) {
+  for (const [path] of [...await exec.select(`${MAIN}/*/*/*`), ...await exec.select(`${MAIN}/*/*/*/*`)]) {
     if (!path.endsWith('.avsc')) continue
     out.push({ uri: path.slice(MAIN.length + 1, -'.avsc'.length), bytes: await exec.read(path) })
   }
