@@ -4,5 +4,5 @@
 export { load } from './external/load/index.js'
 export { types } from './external/types/index.js'
 export { get, schemaWritten, SCHEMA } from './external/get/index.js'
-export { fileOf, sourcesOf, available, carried, held, MAIN, MANIFEST } from './internal/store/index.js'
+export { sourcesOf, available, carried, held, MAIN, HELD_TYPE } from './internal/store/index.js'
 export { contracts, documented } from './internal/contract/index.js'

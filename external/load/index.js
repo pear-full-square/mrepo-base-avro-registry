@@ -1,7 +1,8 @@
 // load: avro-registry/load, the registry's type data built from the
 // install's sources, every package they offer, strictly, into its main
 // (README.md beside it).
-import { fileOf, sourcesOf, available, carried, held } from '../../internal/store/index.js'
+import { update, pathOf } from 'mycelium-topic-folder'
+import { sourcesOf, available, carried, held, MAIN, HELD_TYPE } from '../../internal/store/index.js'
 import { contracts } from '../../internal/contract/index.js'
 import { existsSync } from 'bare-fs'
 
@@ -31,11 +32,18 @@ export async function load (exec) {
   if (changed.length) throw new Error([`not loaded: ${count(changed.length, 'type', 'types')} changed under a URI the registry holds (a schema never changes; strict: nothing loaded)`, ...changed.map(t => `${t.uri}: held with fingerprint ${there.get(t.uri).fingerprint ?? 'none (not a contract)'}, in the sources ${t.fingerprint}`)].join('\n'))
   let added = 0
   let again = 0
+  const changes = []
   for (const t of types) {
     const h = there.get(t.uri)
     if (h && h.bytes.equals(t.bytes)) continue
-    exec.put(fileOf(t.uri), t.bytes)
+    changes.push({ key: t.uri, value: { text: t.bytes.toString() } })
     if (h) again++; else added++
+  }
+  // one record, the types held changed (the update helper), written by
+  // the action; none changed, none written
+  if (changes.length) {
+    const rec = await update(exec, MAIN, HELD_TYPE, 'types', changes)
+    exec.put(pathOf(MAIN, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
   }
   exec.log('info', 'loaded', `Into its main: ${added} added, ${again} written again.`)
   const others = [...there.keys()].filter(u => !types.some(t => t.uri === u)).length
