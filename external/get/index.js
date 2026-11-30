@@ -1,7 +1,21 @@
 // get: avro-registry/get <URI>, one type of the registry: what it is, its
-// fingerprint; its schema attached (README.md beside it).
+// fingerprint; its schema attached, by the type the registry declares
+// (README.md beside it).
+import { primitiveOf } from 'mycelium-avro'
 import { held } from '../../internal/store/index.js'
 import { contracts } from '../../internal/contract/index.js'
+
+// The type of the schema attached: its package's, the registry component's
+// (types/schema.avsc), a record of one field, text, the schema's JSON text.
+export const SCHEMA = 'haiccing/base-component-avro-registry/schema'
+
+// A schema's attachment content, written by code made for the schema
+// type's structure (a record of one string: its binary is the string's):
+// the base64 text of that binary. Fixed, nothing preloaded to write it by
+// (base-docs-avro, "Build time and runtime apart"); checked at build time
+// against the declared type, in the registry component's types test. A
+// schema never changes under its URI, so the fixed writer stays right.
+export const schemaWritten = ({ text }) => Buffer.from(primitiveOf('avro/string').toBuffer(text)).toString('base64')
 
 export async function get (exec, { uri = ['.'] } = {}) {
   // the type's name, written where the URI is (the layer's part, main, of a
@@ -19,6 +33,9 @@ export async function get (exec, { uri = ['.'] } = {}) {
   const made = types.find(t => t.uri === name)
   if (!made) throw new Error(`not a contract: ${problems.find(p => p.startsWith(`${name}:`)) ?? name} (avro-registry/load checks every one)`)
   const text = mine.bytes.toString()
-  // its schema attached, a text, as it is stored: not also said
-  return { message: [`${name}: ${JSON.parse(text).doc}`, `Its fingerprint: ${made.fingerprint}.`].join('\n'), attachments: [{ name, type: 'avro/string', value: text }] }
+  // its schema attached, as it is stored, by its type (the platform gives
+  // correct contract information): the wrapper built here, its content by
+  // the fixed writer, the bootstrapping exception to an action handing
+  // over a value (the registry holds no type to write it by); not also said
+  return { message: [`${name}: ${JSON.parse(text).doc}`, `Its fingerprint: ${made.fingerprint}.`].join('\n'), attachments: [{ name, type: SCHEMA, content: schemaWritten({ text }) }] }
 }

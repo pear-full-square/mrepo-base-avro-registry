@@ -45,7 +45,8 @@ packages no longer in the sources: left as they are.`
 
 - **Strict**: every file checked before any is written; one problem
   and nothing is loaded, the files that passed neither.
-- **Every package in the sources**, its own `types/<name>.avsc`: types
+- **Every package in the sources**, its own `types/<name>.avsc` at any
+  depth below `types/` (a declared variant, `types/hook/script.avsc`): types
   are a package's, never a module's. The sources: the folders its own
   packages manifest records; in each, every organisation's folder with
   a `manifest.json`, each package of that organisation it names whose

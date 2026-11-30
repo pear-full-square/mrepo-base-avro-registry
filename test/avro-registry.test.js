@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import Bundle from 'bare-bundle'
-import { load, types, get, fileOf, sourcesOf, available, carried, held, MAIN, MANIFEST, contracts, documented } from '../index.js'
+import { load, types, get, schemaWritten, SCHEMA, fileOf, sourcesOf, available, carried, held, MAIN, MANIFEST, contracts, documented } from '../index.js'
 
 // A package in a sources folder: a bundle, its files given, named in its
 // organisation's manifest.json.
@@ -33,7 +33,7 @@ const exec = (folders, main = new Map()) => ({
   entries: [],
   log (level, event, line) { if (typeof line !== 'string') throw new Error('not a log entry: a line'); this.entries.push({ level, event, line }) },
   step: async function (event, line, fn) { const r = await fn(); this.entries.push({ level: 'verbose', event, line: typeof line === 'function' ? line(r) : line }); return r },
-  select: async pattern => { if (pattern !== '/main/*/*/*') throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === 5).sort().map(k => [k, {}]) },
+  select: async pattern => { if (!/^\/main(\/\*){3,}$/.test(pattern)) throw new Error(`selected: ${pattern}`); return [...main.keys()].filter(k => k.split('/').length === pattern.split('/').length).sort().map(k => [k, {}]) },
   read: async path => {
     if (path === MANIFEST && folders) return Buffer.from(JSON.stringify({ packages: {}, sources: [].concat(folders).map(f => `folder:${f}`) }))
     if (!main.has(path)) throw new Error(`nothing at ${path}`)
@@ -74,6 +74,14 @@ test('a contract: a schema, named by its URI, documented throughout, what it nam
   ], 'each problem a line: its type, what is wrong')
 })
 
+test('a contract on json in its record form: two subtypes, each its own fingerprint; a record whose headers are a map of json passes, named after it', (t) => {
+  const json = (name, more = {}) => ({ type: 'record', logicalType: 'json', name, doc: 'A JSON value.', ...more, fields: [{ name: 'text', type: 'string', doc: 'its JSON text' }] })
+  const RECORD = { type: 'record', name: 'haiccing.base.record', doc: 'A container.', fields: [{ name: 'topic', type: ['null', 'string'], default: null, doc: 'where it is' }, { name: 'headers', type: { type: 'map', values: 'haiccing.base.json' }, default: {}, doc: 'its metadata, a JSON value each' }] }
+  const got = contracts([file('haiccing/base/record', RECORD), file('haiccing/base/json', json('haiccing.base.json')), file('haiccing/base/value-type/json', json('haiccing.base.valueType.json', { of: 'avro/string' }))])
+  t.alike([got.problems, got.types.map(c => c.uri)], [[], ['haiccing/base/record', 'haiccing/base/json', 'haiccing/base/value-type/json']], 'each a contract: the record made after the json it names')
+  t.is(new Set(got.types.map(c => c.fingerprint)).size, 3, 'each its own fingerprint: the two json subtypes told apart by their names')
+})
+
 test('avro-registry/load: every package the sources offer, its types, each a contract, committed into the registry\'s main; again, nothing written; a description edited, written again', async (t) => {
   const work = mkdtempSync(join(tmpdir(), 'registry-load-'))
   try {
@@ -90,6 +98,18 @@ test('avro-registry/load: every package the sources offer, its types, each a con
     pkg(work, 'haiccing/base', { '/types/answer.avsc': { ...ANSWER, doc: 'An answer, said better.' } })
     t.is((await load(exec(work, e.main))).split('\n').slice(1).join('\n'), 'In its main: 0 added, 1 written again (the same schema, its descriptions edited), the rest as they were.\n1 type more there, of packages no longer in the sources: left as they are.', 'a description edited: the same fingerprint, written again; a type its package no longer carries left, said')
     t.is(JSON.parse(e.main.get('/main/haiccing/base/answer.avsc').toString()).doc, 'An answer, said better.', 'its file the package\'s again')
+  } finally { rmSync(work, { recursive: true, force: true }) }
+})
+
+test('types at any depth: a declared variant below types/ gathered by its URI, loaded and held beside the others', async (t) => {
+  const work = mkdtempSync(join(tmpdir(), 'registry-depth-'))
+  try {
+    const SCRIPT = { type: 'record', name: 'haiccing.base.script', doc: 'A script.', fields: [{ name: 'text', type: 'string', doc: 'its text' }] }
+    pkg(work, 'haiccing/base', { '/types/script.avsc': SCRIPT, '/types/hook/script.avsc': { ...SCRIPT, name: 'haiccing.base.hook.script', doc: 'A hook.' }, '/types/hook/README.md': '# not one', '/types/boot/hook/script.avsc': { ...SCRIPT, name: 'haiccing.base.boot.hook.script', doc: 'A boot hook.' } })
+    t.alike(carried(available([work])[0]).map(c => c.uri), ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script'], 'carried: its types/ at any depth, each by its URI')
+    const e = exec(work)
+    await load(e)
+    t.alike([[...e.main.keys()].sort(), (await held(e)).map(h => h.uri)], [['/main/haiccing/base/boot/hook/script.avsc', '/main/haiccing/base/hook/script.avsc', '/main/haiccing/base/script.avsc'], ['haiccing/base/boot/hook/script', 'haiccing/base/hook/script', 'haiccing/base/script']], 'in its main at its URI; held at any depth: a type, its variant, a variant of that')
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
@@ -145,7 +165,7 @@ test('strict: one type file that is no contract and nothing is loaded; a type ch
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
-test('avro-registry/types, avro-registry/get: what the registry holds by URI; one, what it is, its fingerprint, its schema; an unknown one said', async (t) => {
+test('avro-registry/types, avro-registry/get: what the registry holds by URI; one, what it is, its fingerprint, its schema attached by the registry\'s type, its content by a fixed writer; an unknown one said', async (t) => {
   const work = mkdtempSync(join(tmpdir(), 'registry-read-'))
   try {
     pkg(work, 'haiccing/base', { '/types/answer.avsc': JSON.stringify(ANSWER, null, 2) + '\n', '/types/thing.avsc': THING })
@@ -155,7 +175,10 @@ test('avro-registry/types, avro-registry/get: what the registry holds by URI; on
     t.is(await types(exec(null, e.main)), '2 types in the schema registry.\nhaiccing/base/answer\nhaiccing/base/thing', 'listed, by URI; read from its main, no sources needed')
     const one = await get(exec(null, e.main), { uri: ['main', 'haiccing/base/answer'] })
     const print = contracts([file('haiccing/base/answer', ANSWER)]).types[0].fingerprint
-    t.alike(one, { message: `haiccing/base/answer: An answer.\nIts fingerprint: ${print}.`, attachments: [{ name: 'haiccing/base/answer', type: 'avro/string', value: JSON.stringify(ANSWER, null, 2) + '\n' }] }, 'one: what it is, its fingerprint; its schema attached, a text, as stored, not also said')
+    t.alike(one, { message: `haiccing/base/answer: An answer.\nIts fingerprint: ${print}.`, attachments: [{ name: 'haiccing/base/answer', type: SCHEMA, content: schemaWritten({ text: JSON.stringify(ANSWER, null, 2) + '\n' }) }] }, 'one: what it is, its fingerprint; its schema attached by the registry\'s type, the wrapper built, as stored, not also said')
+    t.is(SCHEMA, 'haiccing/base-component-avro-registry/schema', 'the type the registry declares for the schema it attaches')
+    // (the binary of a record of one string is the string's: its length, then its text)
+    t.alike([...Buffer.from(schemaWritten({ text: 'hi' }), 'base64')], [4, 104, 105], 'the fixed writer: the string\'s binary, base64')
     t.is((await get(exec(null, e.main), { uri: ['haiccing/base/thing'] })).message.split('\n')[0], 'haiccing/base/thing: A thing.', 'one that names another, the URI written without its layer')
     await t.exception(get(exec(null, e.main), { uri: ['main', 'haiccing/base/nope'] }), /unknown type: haiccing\/base\/nope \(not in the schema registry: /, 'unknown: said')
     await t.exception(get(exec(null, e.main), { uri: ['main', '.'] }), /no type named: avro-registry\/get <org>\/<package>\/<name>/, 'none named: said')

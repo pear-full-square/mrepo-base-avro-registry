@@ -18,8 +18,13 @@ repository.
   bundle is there; the first folder holding a package wins. A manifest
   that is not JSON fails, saying which.
 - `carried({ pkg, file })`: the type files a package's bundle carries:
-  its own, `types/<name>.avsc`, named `<org>/<package>/<name>`.
-- `held(exec)`: the types the registry holds, read from its `main`.
+  its own, `types/<name>.avsc` at any depth below `types/`, named
+  `<org>/<package>/<path>` (`types/hook/script.avsc`,
+  `haiccing/base-package-runtime/hook/script`, a declared variant).
+- `held(exec)`: the types the registry holds, read from its `main` at
+  any depth, level by level from a type's three parts until a level
+  holds nothing: a type, its variant, a variant of that (every type and
+  subtype unique by its name: `base-docs-avro`, "Core types").
 
 ## Returns
 
