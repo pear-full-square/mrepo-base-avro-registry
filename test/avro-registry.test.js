@@ -145,7 +145,7 @@ test('strict: one type file that is no contract and nothing is loaded; a type ch
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 
-test('avro-registry/types, avro-registry/get: what the registry holds by URI; one, what it is, its fingerprint, its schema; an unknown one said', async (t) => {
+test('avro-registry/types, avro-registry/get: what the registry holds by URI; one, what it is, its fingerprint, its schema attached by the registry\'s type, its content by a fixed writer; an unknown one said', async (t) => {
   const work = mkdtempSync(join(tmpdir(), 'registry-read-'))
   try {
     pkg(work, 'haiccing/base', { '/types/answer.avsc': JSON.stringify(ANSWER, null, 2) + '\n', '/types/thing.avsc': THING })

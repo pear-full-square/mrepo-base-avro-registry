@@ -1,6 +1,6 @@
 # get
 
-Reads one type of the schema registry: what it is, its fingerprint, its schema, attached by the type the registry declares.
+Reads one type of the schema registry: what it is, its fingerprint, its schema, attached by the registry's own type.
 
 ## Signature
 
