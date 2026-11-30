@@ -74,6 +74,14 @@ test('a contract: a schema, named by its URI, documented throughout, what it nam
   ], 'each problem a line: its type, what is wrong')
 })
 
+test('a contract on json in its record form: two subtypes, each its own fingerprint; a record whose headers are a map of json passes, named after it', (t) => {
+  const json = (name, more = {}) => ({ type: 'record', logicalType: 'json', name, doc: 'A JSON value.', ...more, fields: [{ name: 'text', type: 'string', doc: 'its JSON text' }] })
+  const RECORD = { type: 'record', name: 'haiccing.base.record', doc: 'A container.', fields: [{ name: 'topic', type: ['null', 'string'], default: null, doc: 'where it is' }, { name: 'headers', type: { type: 'map', values: 'haiccing.base.json' }, default: {}, doc: 'its metadata, a JSON value each' }] }
+  const got = contracts([file('haiccing/base/record', RECORD), file('haiccing/base/json', json('haiccing.base.json')), file('haiccing/base/value-type/json', json('haiccing.base.valueType.json', { of: 'avro/string' }))])
+  t.alike([got.problems, got.types.map(c => c.uri)], [[], ['haiccing/base/record', 'haiccing/base/json', 'haiccing/base/value-type/json']], 'each a contract: the record made after the json it names')
+  t.is(new Set(got.types.map(c => c.fingerprint)).size, 3, 'each its own fingerprint: the two json subtypes told apart by their names')
+})
+
 test('avro-registry/load: every package the sources offer, its types, each a contract, committed into the registry\'s main; again, nothing written; a description edited, written again', async (t) => {
   const work = mkdtempSync(join(tmpdir(), 'registry-load-'))
   try {
