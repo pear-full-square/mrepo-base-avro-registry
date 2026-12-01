@@ -3,8 +3,7 @@
 import { readFileSync, readdirSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import Bundle from 'bare-bundle'
-import { latest } from 'mycelium-topic-folder'
-import { manifestOf } from 'mrepo-base-request'
+import { manifestOf, latestOf } from 'mrepo-base-request'
 
 // The registry's type data: its main, one topic, its value the document of
 // the types by URI, a held-types ({ types: { <uri>: schema } }, each
@@ -69,6 +68,6 @@ export function carried ({ pkg, file: at }) {
 // -> [{ uri, bytes }], sorted by URI
 // log: none (reads only; the action that asks says what it read)
 export async function held (exec) {
-  const types = (await latest(exec, MAIN))?.value?.types ?? {}
+  const types = (await latestOf(exec, MAIN))?.value?.types ?? {}
   return Object.entries(types).map(([uri, { text }]) => ({ uri, bytes: Buffer.from(text) })).sort((a, b) => (a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0))
 }

@@ -1,7 +1,8 @@
 // load: avro-registry/load, the registry's type data built from the
 // install's sources, every package they offer, strictly, into its main
 // (README.md beside it).
-import { update, pathOf } from 'mycelium-topic-folder'
+import { pathOf } from 'mycelium-topic-folder'
+import { updateOf } from 'mrepo-base-request'
 import { sourcesOf, available, carried, held, MAIN, HELD_TYPE } from '../../internal/store/index.js'
 import { contracts } from '../../internal/contract/index.js'
 import { existsSync } from 'bare-fs'
@@ -42,7 +43,7 @@ export async function load (exec) {
   // one record, the types held changed (the update helper), written by
   // the action; none changed, none written
   if (changes.length) {
-    const rec = await update(exec, MAIN, HELD_TYPE, 'types', changes)
+    const rec = await updateOf(exec, MAIN, HELD_TYPE, 'types', changes)
     exec.put(pathOf(MAIN, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
   }
   exec.log('info', 'loaded', `Into its main: ${added} added, ${again} written again.`)

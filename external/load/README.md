@@ -56,7 +56,7 @@ packages no longer in the sources: left as they are.`
   are written at deploy (sources changing under a live install: not in
   scope).
 - **Into its `main`**, one record a load that changes it, the types
-  held by the update helper (each added or written again `{ text }` by
+  held by `updateOf` (its latest read through `exec.xpath`; each added or written again `{ text }` by
   its URI, the others kept), committed with the request: nothing
   written outside its repository.
 - **Changed is another fingerprint**: other bytes with the same

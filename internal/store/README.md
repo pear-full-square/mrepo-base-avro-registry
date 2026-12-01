@@ -11,7 +11,8 @@ repository.
 
 - `sourcesOf(exec)`: the folders of the install's sources, as its own
   packages manifest's latest (`/packages/manifest`, `sources`;
-  `mrepo-base-request`'s `manifestOf`) records them, in order.
+  `mrepo-base-request`'s `manifestOf`, through `exec.xpath`) records
+  them, in order.
 - `available(folders)`: every package they offer, as the boot finds
   one: in each folder, each organisation's folder holding a
   `manifest.json`, each package of that organisation it names whose
@@ -22,7 +23,8 @@ repository.
   `<org>/<package>/<path>` (`types/hook/script.avsc`,
   `haiccing/base-package-runtime/hook/script`, a declared variant).
 - `held(exec)`: the types the registry holds, its `main`'s latest
-  record, by URI at any depth: a type, its variant, a variant of that
+  record (read through `exec.xpath`, `mrepo-base-request`'s
+  `latestOf`), by URI at any depth: a type, its variant, a variant of that
   (every type and subtype unique by its name: `base-docs-avro`, "Core
   types"); none, or a tombstone: none.
 
