@@ -40,8 +40,8 @@ export async function load (exec) {
     changes.push({ key: t.uri, value: { text: t.bytes.toString() } })
     if (h) again++; else added++
   }
-  // one record, the types held changed (the update helper), written by
-  // the action; none changed, none written
+  // one record, the types held changed (updateOf, its latest read through
+  // exec.xpath), written by the action; none changed, none written
   if (changes.length) {
     const rec = await updateOf(exec, MAIN, HELD_TYPE, 'types', changes)
     exec.put(pathOf(MAIN, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
