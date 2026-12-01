@@ -38,9 +38,9 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
   registry holds the type data in main, it is its visible state"):
   one topic, `/main`, records of the types held (`held-types`, the
   component's type: `{ types: { <uri>: { text } } }`, each a type's
-  schema text by its URI), a new record by the update helper
-  (`mycelium-topic-folder`'s `update`) when a load changes what it
-  holds; a package's `types/` gathered at any depth, a declared variant
+  schema text by its URI), a new record by `updateOf`
+  (`mrepo-base-request`'s: its latest read through `exec.xpath`) when a
+  load changes what it holds; a package's `types/` gathered at any depth, a declared variant
   at its URI (`haiccing/base-package-runtime/hook/script`); committed
   with the request that loaded it, its history the layer's. Its
   variant, `avro/variants/main`, `.../held-types/record`, laid by the

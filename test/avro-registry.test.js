@@ -46,7 +46,15 @@ const exec = (folders, main = new Map()) => ({
     if (!main.has(path)) throw new Error(`nothing at ${path}`)
     return main.get(path)
   },
-  put: (path, bytes) => { if (!/^\/main\/\d{13}\.json$/.test(path)) throw new Error(`not a record of its main: ${path}`); main.set(path, Buffer.from(bytes)) }
+  put: (path, bytes) => { if (!/^\/main\/\d{13}\.json$/.test(path)) throw new Error(`not a record of its main: ${path}`); main.set(path, Buffer.from(bytes)) },
+  // a URI read logically, as exec.xpath answers (its XPathRequest): its
+  // main's records, or its manifest's, from the latest back, each its
+  // contents on content()
+  xpath: async function (uri) {
+    const at = uri === 'packages/manifest/*' ? (folders ? [MANIFEST_AT] : []) : uri === 'main/*' ? [...main.keys()].sort().reverse() : null
+    if (!at) throw new Error(`asked: ${uri}`)
+    return { metadata: () => ({ logical: { mode: 'logical' } }), take: async n => Promise.all(at.slice(0, n).map(async p => ({ at: p, kind: 'file', content: async () => JSON.parse((await this.read(p)).toString()) }))) }
+  }
 })
 // What its main holds: its latest record's types, each schema's text by URI.
 const typesIn = async main => (await latest(exec(null, main), MAIN))?.value?.types ?? {}
