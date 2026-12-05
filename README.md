@@ -68,7 +68,7 @@ haicc avro-registry avro-registry/get haiccing/base-package-runtime/request
   in each, every organisation's folder with a `manifest.json`, each
   package it names, the first folder holding a package winning.
 - **A refresh**: `load` again adds what is missing and leaves the rest.
-- **Schema-aware, apart from the warm boot**: what it needs of the
+- **Its own copy, apart from the warm boot**: what it needs of the
   sources is its own copy (`internal/store`); the engine is
   `mycelium-avro`.
 
